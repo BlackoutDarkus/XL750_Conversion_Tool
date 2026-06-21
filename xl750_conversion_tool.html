@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dillon XL750 — Caliber Conversion Tool</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#111214;--bg2:#1a1c1f;--bg3:#222428;
+  --border:rgba(255,255,255,0.09);--border2:rgba(255,255,255,0.16);
+  --text:#e8e6e1;--text2:#9a9790;--text3:#5e5c58;
+  --amber:#e8952a;--amber2:#f5a93a;
+  --amber-bg:rgba(232,149,42,0.1);--amber-border:rgba(232,149,42,0.25);
+  --green:#4caf7d;--green-bg:rgba(76,175,125,0.1);--green-border:rgba(76,175,125,0.25);
+  --red:#e05a5a;--red-bg:rgba(224,90,90,0.1);
+  --blue:#5a9ee0;
+  --r:6px;--rl:10px;
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;min-height:100vh}
+header{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;gap:12px}
+header h1{font-size:16px;font-weight:600}
+.badge{background:var(--amber-bg);border:1px solid var(--amber-border);color:var(--amber);font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;letter-spacing:.05em}
+.layout{display:grid;grid-template-columns:280px 1fr;height:calc(100vh - 53px)}
+.left-panel{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.left-header{padding:12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+.search-input{background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:var(--r);padding:8px 10px;font-size:13px;width:100%;outline:none}
+.search-input:focus{border-color:var(--amber)}
+.search-input::placeholder{color:var(--text3)}
+.type-filters{display:flex;gap:4px}
+.type-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:var(--r);padding:4px 12px;font-size:12px;cursor:pointer}
+.type-btn.active{background:var(--amber-bg);border-color:var(--amber-border);color:var(--amber)}
+.cal-list{flex:1;overflow-y:auto;padding:4px}
+.cal-list::-webkit-scrollbar{width:4px}
+.cal-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.group-label{font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--text3);padding:8px 8px 4px;text-transform:uppercase}
+.cal-item{padding:7px 10px;border-radius:var(--r);cursor:pointer;display:flex;align-items:center;gap:8px;border:1px solid transparent}
+.cal-item:hover{background:var(--bg3)}
+.cal-item.selected{background:var(--amber-bg);border-color:var(--amber-border)}
+.cal-item.selected .cal-name{color:var(--amber2)}
+.cal-name{font-size:13px;color:var(--text);flex:1}
+.cal-conv{font-size:11px;color:var(--text3);font-family:monospace}
+.wl-dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0;display:none}
+.cal-item.in-wl .wl-dot{display:block}
+.right-panel{overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+.right-panel::-webkit-scrollbar{width:4px}
+.right-panel::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text3);padding:60px 20px;text-align:center}
+.empty-state h3{font-size:15px;color:var(--text2);font-weight:500}
+.empty-state p{font-size:13px;max-width:300px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);overflow:hidden}
+.card-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.card-header h2{font-size:13px;font-weight:600}
+.card-header .sub{font-size:12px;color:var(--text2);font-weight:400}
+.card-body{padding:16px}
+.comp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
+.comp-cell{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px}
+.comp-cell.shared{border-color:rgba(76,175,125,0.3)}
+.comp-type{font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--text3);text-transform:uppercase;margin-bottom:4px}
+.comp-label{font-size:13px;color:var(--text);font-weight:500}
+.comp-label.see-notes{color:var(--text3);font-style:italic}
+.comp-part{font-size:12px;color:var(--amber);font-family:monospace;margin-top:2px}
+.comp-shared{font-size:11px;color:var(--green);margin-top:4px}
+.comp-unique{font-size:11px;color:var(--text3);margin-top:4px}
+.note-item{background:rgba(232,149,42,0.07);border:1px solid var(--amber-border);border-radius:var(--r);padding:8px 12px;font-size:12px;color:var(--text2);margin-bottom:6px}
+.note-item:last-child{margin-bottom:0}
+.note-item strong{color:var(--amber)}
+.sharing-table{width:100%;border-collapse:collapse;font-size:12px}
+.sharing-table th{text-align:left;padding:6px 10px;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);border-bottom:1px solid var(--border)}
+.sharing-table td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:top}
+.sharing-table tr:last-child td{border-bottom:none}
+.sharing-table tr:hover td{background:var(--bg3)}
+.part-tag{display:inline-block;background:var(--bg3);border:1px solid var(--border2);border-radius:4px;padding:1px 6px;font-family:monospace;font-size:11px;color:var(--amber)}
+.cal-chip{display:inline-block;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:2px 6px;font-size:11px;color:var(--text2);margin:1px}
+.type-chip{display:inline-block;padding:1px 6px;border-radius:10px;font-size:10px;font-weight:700;letter-spacing:.04em}
+.type-chip.pistol{background:rgba(90,158,224,0.12);color:var(--blue)}
+.type-chip.rifle{background:var(--amber-bg);color:var(--amber)}
+.exp-row{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;cursor:pointer;gap:12px}
+.exp-row:hover{background:var(--bg3)}
+.exp-cal{font-size:13px;color:var(--text);font-weight:500}
+.exp-type{font-size:11px;color:var(--text3);margin-top:2px}
+.exp-delta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.exp-score{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.exp-score.excellent{background:var(--green-bg);color:var(--green)}
+.exp-score.good{background:var(--amber-bg);color:var(--amber)}
+.exp-score.fair{background:var(--red-bg);color:var(--red)}
+.exp-needs{font-size:11px;color:var(--text3);white-space:nowrap}
+.exp-detail{padding:12px 14px 14px;background:var(--bg3);border-bottom:1px solid var(--border);font-size:12px;display:none}
+.exp-detail.open{display:block}
+.delta-row{display:flex;align-items:baseline;gap:8px;margin-bottom:5px;font-size:12px}
+.delta-row:last-child{margin-bottom:0}
+.delta-match{color:var(--green);font-size:14px;flex-shrink:0}
+.delta-diff{color:var(--red);font-size:14px;flex-shrink:0}
+.delta-label{color:var(--text3);min-width:115px;flex-shrink:0}
+.btn{background:var(--bg3);border:1px solid var(--border2);color:var(--text2);border-radius:var(--r);padding:6px 14px;font-size:12px;cursor:pointer}
+.btn:hover{color:var(--text);border-color:var(--amber-border)}
+.btn.primary{background:var(--amber-bg);border-color:var(--amber-border);color:var(--amber)}
+.btn.danger{color:var(--red);border-color:rgba(224,90,90,0.3)}
+.disclaimer{font-size:11px;color:var(--text3);padding:10px 16px;display:flex;align-items:center;gap:6px;border-top:1px solid var(--border)}
+.disclaimer a{color:var(--amber);text-decoration:none}
+.wl-chip{background:var(--bg3);border:1px solid var(--border2);border-radius:20px;padding:4px 10px;font-size:12px;color:var(--text2);display:inline-flex;align-items:center;gap:6px;margin:3px}
+.wl-chip .rm{cursor:pointer;color:var(--text3);font-size:15px;line-height:1}
+.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:12px;text-align:center}
+.stat-val{font-size:22px;font-weight:700;color:var(--amber)}
+.stat-label{font-size:11px;color:var(--text3);margin-top:2px}
+.uniq-part{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);font-size:12px}
+.uniq-part:last-child{border-bottom:none}
+.uniq-pname{flex:1;color:var(--text)}
+.uniq-count{background:var(--amber-bg);color:var(--amber);border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;flex-shrink:0}
+.uniq-pno{font-family:monospace;color:var(--amber);flex-shrink:0}
+.conv-row{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg3);margin-bottom:6px;font-size:12px}
+.conv-row:last-child{margin-bottom:0}
+.no-results{padding:20px;text-align:center;color:var(--text3);font-size:13px}
+#build-float{position:fixed;bottom:20px;right:20px;z-index:100}
+</style>
+</head>
+<body>
+<header>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e8952a" stroke-width="1.5">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z"/>
+  </svg>
+  <h1>Dillon XL750 &mdash; Caliber Conversion Tool</h1>
+  <span class="badge">UNOFFICIAL REFERENCE</span>
+</header>
+<div class="layout">
+  <div class="left-panel">
+    <div class="left-header">
+      <input class="search-input" type="search" id="srch" placeholder="Search calibers..." oninput="renderList()">
+      <div class="type-filters">
+        <button class="type-btn active" id="btn-All"    onclick="setFilter('All')">All</button>
+        <button class="type-btn"        id="btn-Pistol" onclick="setFilter('Pistol')">Pistol</button>
+        <button class="type-btn"        id="btn-Rifle"  onclick="setFilter('Rifle')">Rifle</button>
+      </div>
+    </div>
+    <div class="cal-list" id="cal-list"></div>
+  </div>
+  <div class="right-panel" id="right-panel">
+    <div class="empty-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="opacity:.3">
+        <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
+      </svg>
+      <h3>Select a caliber to begin</h3>
+      <p>Choose a caliber from the left to see components and find the best expansion opportunities.</p>
+    </div>
+  </div>
+</div>
+<div id="build-float"></div>
+<script>
+// ── CONSTANTS ────────────────────────────────────────────────────────────────
+var CK = ['ca','ab','bb','s1','sp','pf','bt'];
+var CN = {ca:'Casefeed Adapter',ab:'Arm Bushing',bb:'Body Bushing',s1:'Sta 1 Locator',sp:'Shellplate',pf:'Powder Funnel',bt:'Buttons'};
+var NT = {
+  1:'Requires Extra Large powder bar for Standard powder measure (charges up to 85 gr) — Part #21353.',
+  2:'Requires Casefeed Plate spacer washer — Part #13703.',
+  3:'Requires Magnum rifle casefeed conversion kit — Part #11069.',
+  4:'Requires Extra Large powder die — Part #21253.',
+  5:'Cases can be Large or Small primer.',
+  6:'Requires Magnum Powder Measure system for charges over 85 grains — Part #97126.',
+  7:'Requires Extra Small powder bar for standard powder measure (charges under 4 gr) — Part #20780.'
+};
+// ── COMPONENT HELPER ─────────────────────────────────────────────────────────
+function mk(lbl,pno,alt){return{label:lbl,partNo:pno||null,alt:alt||null};}
+var SN=mk('See Notes',null);
+function gc(cal,k){return{ca:cal.ca,ab:cal.ab,bb:cal.bb,s1:cal.s1,sp:cal.sp,pf:cal.pf,bt:cal.bt}[k];}
+// ── DATA ─────────────────────────────────────────────────────────────────────
+var CAL=[
+ {id:1, type:'Pistol',name:'22 Remington Jet',              conv:'21096',ca:mk('Orange','13386'),      ab:mk('Red','13403'),   bb:mk('38/357','13384'),s1:mk('2','13563'),   sp:mk('2','13430'),   pf:mk('A','13426'),          bt:mk('2','14062'),notes:[]},
+ {id:2, type:'Pistol',name:'256 Winchester Mag',             conv:'21097',ca:mk('Orange','13386'),      ab:mk('Red','13403'),   bb:mk('38/357','13384'),s1:mk('2','13563'),   sp:mk('2','13430'),   pf:mk('R','13243'),          bt:mk('2','14062'),notes:[]},
+ {id:3, type:'Pistol',name:'25-20 Winchester',               conv:'21619',ca:mk('Blue','13075'),        ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('W','13267'),   sp:mk('O','10294'),   pf:mk('R','13243'),          bt:mk('3','14060'),notes:[7]},
+ {id:4, type:'Pistol',name:'30 Luger / 7.62x25mm Tokarev',  conv:'21107',ca:mk('Green','13450'),       ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('5','13546'),   sp:mk('5','13509'),   pf:mk('C','13564'),          bt:mk('3','14060'),notes:[]},
+ {id:5, type:'Pistol',name:'32 ACP / 7.65MM / 32 Short Colt',conv:'21114',ca:mk('Green','13450'),      ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('8','11936'),   sp:mk('8','12779'),   pf:mk('S','12845'),          bt:mk('8','14048'),notes:[7]},
+ {id:6, type:'Pistol',name:'32 S&W Long / 32 H&R / 327 Fed',conv:'21122',ca:mk('Green','13450'),       ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('D','11619'),   sp:mk('D','12879'),   pf:mk('S','12845'),          bt:mk('3','14060'),notes:[7]},
+ {id:7, type:'Pistol',name:'32-20 Winchester',               conv:'21620',ca:mk('Blue','13075'),        ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('W','13267'),   sp:mk('O','10294'),   pf:mk('S','12845'),          bt:mk('3','14060'),notes:[7]},
+ {id:8, type:'Pistol',name:'7mm TCU',                        conv:'21103',ca:mk('White 223','13575'),   ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('N','13014'),          bt:mk('3','14060'),notes:[]},
+ {id:9, type:'Pistol',name:'9mm / 38 Super / 9x21',          conv:'21109',ca:mk('Green','13450'),       ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('5','13546'),   sp:mk('5','13509'),   pf:mk('F','13806'),          bt:mk('3','14060'),notes:[]},
+ {id:10,type:'Pistol',name:'9x18 Makarov',                   conv:'21657',ca:mk('Green','13450'),       ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('5','13509'),   pf:mk('9','14980'),          bt:mk('3','14060'),notes:[]},
+ {id:11,type:'Pistol',name:'9x25 Dillon / 357 Sig',          conv:'21527',ca:mk('Red','13143'),         ab:mk('Red','13403'),   bb:mk('Medium','13604'),s1:mk('W','13267'),   sp:mk('W','13310'),   pf:mk('F','13806'),          bt:mk('2','14062'),notes:[]},
+ {id:12,type:'Pistol',name:'380 ACP',                        conv:'21104',ca:mk('White 380','11573'),   ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('F','13806'),          bt:mk('3','14060'),notes:[]},
+ {id:13,type:'Pistol',name:'38 Super Comp',                  conv:'16902',ca:mk('Green','13450'),       ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('F','13806'),          bt:mk('3','14060'),notes:[]},
+ {id:14,type:'Pistol',name:'38 Special / 357 Mag',           conv:'21098',ca:mk('Orange','13386'),      ab:mk('Red','13403'),   bb:mk('38/357','13384'),s1:mk('2','13563'),   sp:mk('2','13430'),   pf:mk('D','13599'),          bt:mk('2','14062'),notes:[2]},
+ {id:15,type:'Pistol',name:'38-40 Winchester',               conv:'21492',ca:mk('Yellow','13442'),      ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('N','14237'),   sp:mk('N','10296'),   pf:mk('W','13600'),          bt:mk('4','14047'),notes:[]},
+ {id:16,type:'Pistol',name:'40 S&W / 10mm',                  conv:'21120',ca:mk('Purple','18076'),      ab:mk('Red','13403'),   bb:mk('Medium','13604'),s1:mk('W','13267'),   sp:mk('W','13310'),   pf:mk('W','13600'),          bt:mk('2','14062'),notes:[]},
+ {id:17,type:'Pistol',name:'41 Magnum',                      conv:'21111',ca:mk('Yellow','13442'),      ab:mk('Red','13403'),   bb:mk('Medium','13604'),s1:mk('6','13118'),   sp:mk('6','13121'),   pf:mk('H','13240'),          bt:mk('1','13930'),notes:[2]},
+ {id:18,type:'Pistol',name:'44-40 Winchester',               conv:'21493',ca:mk('Yellow','13442'),      ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('N','14237'),   sp:mk('N','10296'),   pf:mk('4','13474'),          bt:mk('4','14047'),notes:[]},
+ {id:19,type:'Pistol',name:'44 Special / 44 Magnum',         conv:'21105',ca:mk('Yellow','13442'),      ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('4','13340'),   sp:mk('4','13185'),   pf:mk('G','13427'),          bt:mk('4','14047'),notes:[2]},
+ {id:20,type:'Pistol',name:'45 ACP / .45 GAP',               conv:'21071',ca:mk('Red','13143'),         ab:mk('Red','13403'),   bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('E','13782'),          bt:mk('1','13930'),notes:[5]},
+ {id:21,type:'Pistol',name:'45 Auto Rim',                    conv:'21445',ca:mk('Yellow','13442'),      ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('45AR','16263'),sp:mk('H','10297'),   pf:mk('E','13782'),          bt:mk('4','14047'),notes:[]},
+ {id:22,type:'Pistol',name:'45 Colt / 454 Casull',           conv:'21118',ca:mk('Yellow','13442'),      ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('C','12817'),   sp:mk('C','12986'),   pf:mk('E','13782'),          bt:mk('4','14047'),notes:[2]},
+ {id:23,type:'Pistol',name:'45 Winchester Magnum',           conv:'21423',ca:mk('Yellow','13442'),      ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('1','13595'),   sp:mk('L','10295'),   pf:mk('E','13782'),          bt:mk('1','13930'),notes:[]},
+ {id:24,type:'Pistol',name:'460 S&W',                        conv:'20889',ca:mk('460 S&W','11505'),     ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('C','12817'),   sp:mk('C','12986'),   pf:mk('460','18949'),        bt:mk('4','14047'),notes:[]},
+ {id:25,type:'Pistol',name:'475 Linebaugh / 480 Ruger',      conv:'20835',ca:mk('Yellow 475/480','18494'),ab:SN,bb:SN,          s1:mk('G','14331'),   sp:mk('G','10298'),   pf:mk('475/480','10723'),    bt:mk('6','15755'),notes:[3,4]},
+ {id:26,type:'Pistol',name:'500 S&W',                        conv:'20836',ca:mk('Yellow 475/480','18494'),ab:SN,bb:SN,          s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('50 Pistol','14465'),  bt:mk('7','13436'),notes:[3,4]},
+ {id:27,type:'Pistol',name:'50 AE',                          conv:'21092',ca:mk('Yellow 475/480','18494'),ab:mk('Yellow','13619'),bb:mk('Large','13639'),s1:mk('N','14237'), sp:mk('50AE','16400'),pf:mk('50 Pistol','14465'),  bt:mk('4','14047'),notes:[]},
+ {id:28,type:'Rifle', name:'17 Remington',                   conv:'21099',ca:mk('White 223','13575'),   ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('A','13426'),          bt:mk('3','14060'),notes:[]},
+ {id:29,type:'Rifle', name:'204 Ruger',                      conv:'11231',ca:mk('White 223','13575'),   ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('204','20322'),        bt:mk('3','14060'),notes:[]},
+ {id:30,type:'Rifle', name:'.218 Bee',                       conv:'21618',ca:mk('Blue','13075'),        ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('W','13267'),   sp:mk('O','10294'),   pf:mk('A','13426'),          bt:mk('3','14060'),notes:[]},
+ {id:31,type:'Rifle', name:'.22 Hornet',                     conv:'21697',ca:mk('Blue mod','15186'),    ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('E','14859'),   sp:mk('E','10300'),   pf:mk('A','13426'),          bt:mk('8','14048'),notes:[]},
+ {id:32,type:'Rifle', name:'.22 Remington Jet',              conv:'21096',ca:mk('Orange','13386'),      ab:mk('Red','13403'),   bb:mk('38/357','13384'),s1:mk('2','13563'),   sp:mk('2','13430'),   pf:mk('A','13426'),          bt:mk('2','14062'),notes:[]},
+ {id:33,type:'Rifle', name:'.221 Rem Fireball',              conv:'21102',ca:mk('White 223','13575'),   ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('A','13426'),          bt:mk('3','14060'),notes:[]},
+ {id:34,type:'Rifle', name:'222 Rem / 222 Rem Mag',          conv:'21101',ca:mk('White 223','13575'),   ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('A','13426'),          bt:mk('3','14060'),notes:[]},
+ {id:35,type:'Rifle', name:'224 Valkyrie',                   conv:'62413',ca:mk('Orange 22-250','14313'),ab:mk('Red','13403'),  bb:mk('Medium','13604'),s1:mk('5','62431'),   sp:mk('W','13310'),   pf:mk('A','13426'),          bt:mk('2','14062'),notes:[]},
+ {id:36,type:'Rifle', name:'223 Rem / 5.56 / 22 Nosler',    conv:'21101',ca:mk('White 223','13575'),   ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('A','13426'),          bt:mk('3','14060'),notes:[]},
+ {id:37,type:'Rifle', name:'22-250 Remington',               conv:'21088',ca:mk('Orange 22-250','14313'),ab:mk('White','13661'),bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('A','13426'),          bt:mk('1','13930'),notes:[]},
+ {id:38,type:'Rifle', name:'.220 Swift',                     conv:'21429',ca:mk('Orange 220 Swift','14851'),ab:mk('White','13661'),bb:mk('Medium','13604'),s1:mk('6','13118'),sp:mk('L','10295'),   pf:mk('L','10831'),          bt:mk('1','13930'),notes:[]},
+ {id:39,type:'Rifle', name:'223 WSSM',                       conv:'18419',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,         s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('223 SM','18417'),     bt:mk('6','15755'),notes:[3,4]},
+ {id:40,type:'Rifle', name:'224 Weatherby',                  conv:'21116',ca:mk('Black Std','13541'),   ab:mk('White','13661'), bb:mk('Medium','13604'),s1:mk('A','12339'),   sp:mk('A','12529'),   pf:mk('A','13426'),          bt:mk('2','14062'),notes:[]},
+ {id:41,type:'Rifle', name:'6mm PPC',                        conv:'22043',ca:mk('Orange 22-250','14313'),ab:mk('Red','13403'),  bb:mk('Medium','13604'),s1:mk('A','12339'),   sp:mk('A','12529'),   pf:mk('6PPC','13085'),       bt:mk('2','14062'),notes:[]},
+ {id:42,type:'Rifle', name:'6.0 Creedmoor',                  conv:'62407',ca:mk('Orange 22-250','14313'),ab:mk('White','13661'),bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('6.5','16545'), pf:mk('6PPC','13085'),       bt:mk('1','13930'),notes:[]},
+ {id:43,type:'Rifle', name:'243 Win / 6mm Rem',              conv:'21089',ca:mk('Black Std','13541'),   ab:mk('White','13661'), bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('I','13305'),          bt:mk('1','13930'),notes:[]},
+ {id:44,type:'Rifle', name:'243 WSSM',                       conv:'16248',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,         s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('243 SM','11156'),     bt:mk('6','15755'),notes:[3,4]},
+ {id:45,type:'Rifle', name:'.25-20 Winchester',              conv:'21619',ca:mk('Blue','13075'),        ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('W','13267'),   sp:mk('O','10294'),   pf:mk('R','13243'),          bt:mk('3','14060'),notes:[]},
+ {id:46,type:'Rifle', name:'25-06 / 257 Roberts / 257 AI',  conv:'21090',ca:mk('Black Std','13541'),   ab:mk('White','13661'), bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('K','13216'),          bt:mk('1','13930'),notes:[]},
+ {id:47,type:'Rifle', name:'25 WSSM',                        conv:'20356',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,         s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('25 SM','11157'),      bt:mk('6','15755'),notes:[3,4]},
+ {id:48,type:'Rifle', name:'256 Win Mag',                    conv:'21097',ca:mk('Orange','13386'),      ab:mk('Red','13403'),   bb:mk('38/357','13384'),s1:mk('2','13563'),   sp:mk('2','13430'),   pf:mk('R','13243'),          bt:mk('2','14062'),notes:[]},
+ {id:49,type:'Rifle', name:'6.5 Creedmoor',                  conv:'62245',ca:mk('Orange 22-250','14313'),ab:mk('White','13661'),bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('6.5','16545'), pf:mk('K','13216'),          bt:mk('1','13930'),notes:[]},
+ {id:50,type:'Rifle', name:'6.5 Grendel',                    conv:'20895',ca:mk('Orange 22-250','14313'),ab:mk('Red','13403'),  bb:mk('Medium','13604'),s1:mk('A','12339'),   sp:mk('A','12529'),   pf:mk('6.5 Grendel','18947'),bt:mk('2','14062'),notes:[]},
+ {id:51,type:'Rifle', name:'6.5x55 Mauser / 260 Rem',        conv:'21476',ca:mk('Black Std','13541'),   ab:mk('White','13661'), bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('6.5','16545'), pf:mk('Y','12870'),          bt:mk('1','13930'),notes:[]},
+ {id:52,type:'Rifle', name:'264 Win Mag / 6.5 Rem Mag',      conv:'21437',ca:mk('Black Short Mag','14395'),ab:mk('Yellow','13619'),bb:mk('Large','13639'),s1:mk('B','13156'),sp:mk('B','12903'),   pf:mk('Y','12870'),          bt:mk('4','14047'),notes:[1]},
+ {id:53,type:'Rifle', name:'26 Nosler',                      conv:'62298',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,         s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('7mm SM','18416'),     bt:mk('4','14047'),notes:[1,3,4]},
+ {id:54,type:'Rifle', name:'6.8 SPC',                        conv:'20324',ca:mk('Orange 22-250','14313'),ab:mk('Red','13403'),  bb:mk('Medium','13604'),s1:mk('2','13563'),   sp:mk('W','13310'),   pf:mk('N','13014'),          bt:mk('2','14062'),notes:[5]},
+ {id:55,type:'Rifle', name:'270 Win / 280 Rem / 7mm Expr',   conv:'21093',ca:mk('Black Std','13541'),   ab:mk('White','13661'), bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('J','13456'),          bt:mk('1','13930'),notes:[]},
+ {id:56,type:'Rifle', name:'270 Wby / 7mm Rem Mag',          conv:'21438',ca:mk('Black Short Mag','14395'),ab:mk('Yellow','13619'),bb:mk('Large','13639'),s1:mk('B','13156'),sp:mk('B','12903'),   pf:mk('J','13456'),          bt:mk('4','14047'),notes:[1]},
+ {id:57,type:'Rifle', name:'7mm RUM',                        conv:'18426',ca:mk('Black Tall Mag','14394'),ab:SN,bb:SN,          s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('7mm TM','15019'),     bt:mk('6','15755'),notes:[1,3,4,6]},
+ {id:58,type:'Rifle', name:'.270/7mm WSM / 7mm RSAUM',       conv:'18420',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,         s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('7mm SM','18416'),     bt:mk('6','15755'),notes:[1,3,4]},
+ {id:59,type:'Rifle', name:'28 Nosler',                      conv:'62298',ca:mk('Black Tall Mag','14394'),ab:SN,bb:SN,          s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('7mm SM','18416'),     bt:mk('6','15755'),notes:[1,3,4]},
+ {id:60,type:'Rifle', name:'7.62x39mm',                      conv:'21117',ca:mk('Orange 22-250','14313'),ab:mk('Red','13403'),  bb:mk('Medium','13604'),s1:mk('A','12339'),   sp:mk('A','12529'),   pf:mk('AK','13015'),         bt:mk('2','14062'),notes:[5]},
+ {id:61,type:'Rifle', name:'7.62x54r',                       conv:'21699',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,         s1:mk('G','14331'),   sp:mk('G','10298'),   pf:mk('B','13587'),          bt:mk('7','13436'),notes:[3]},
+ {id:62,type:'Rifle', name:'30AR',                           conv:'62253',ca:mk('Orange 22-250','14313'),ab:mk('Yellow','13619'),bb:mk('Medium','13604'),s1:mk('7','13176'), sp:mk('L','10295'),   pf:mk('AK','13015'),         bt:mk('1','13930'),notes:[]},
+ {id:63,type:'Rifle', name:'30 M1 Carbine',                  conv:'21113',ca:mk('Blue','13075'),        ab:mk('Green','13412'), bb:mk('Ex Small','22270'),s1:mk('8','11936'),sp:mk('8','12779'),   pf:mk('C','13564'),          bt:mk('8','14048'),notes:[2]},
+ {id:64,type:'Rifle', name:'300 Blackout',                   conv:'20897',ca:mk('Blue mod','15186'),    ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('3','13614'),   sp:mk('3','13345'),   pf:mk('AK','13015'),         bt:mk('3','14060'),notes:[]},
+ {id:65,type:'Rifle', name:'30-30 Winchester',               conv:'21112',ca:mk('Orange mod 220 Swift','14851'),ab:mk('White','13661'),bb:mk('Medium','13604'),s1:mk('7','13176'),sp:mk('7','13300'),pf:mk('B','13587'),bt:mk('4','14047'),notes:[]},
+ {id:66,type:'Rifle', name:'308 Marlin Express',             conv:'62249',ca:mk('Orange 22-250','14313'),ab:mk('Red','13403'),  bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('AK','13015'),         bt:mk('1','13930'),notes:[]},
+ {id:67,type:'Rifle', name:'308 / 30-06 / .30TC',            conv:'21094',ca:mk('Black Std','13541'),   ab:mk('White','13661'), bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('B','13587'),          bt:mk('1','13930'),notes:[]},
+ {id:68,type:'Rifle', name:'300 Wby/Win/H&H / 308 Norm',     conv:'21439',ca:mk('Black Tall Mag','14394'),ab:mk('Yellow','13619'),bb:mk('Large','13639'),s1:mk('B','13156'),sp:mk('B','12903'),   pf:mk('B','13587'),          bt:mk('4','14047'),notes:[1]},
+ {id:69,type:'Rifle', name:'300 WSM / 300 RSAUM',            conv:'18421',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,         s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('30 SM','18415'),      bt:mk('6','15755'),notes:[1,3,4]},
+ {id:70,type:'Rifle', name:'30 Nosler',                      conv:'62297',ca:mk('Black Tall Mag','14394'),ab:SN,bb:SN,          s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('30 TM','15013'),      bt:mk('6','15755'),notes:[1,3,4]},
+ {id:71,type:'Rifle', name:'300 Rem Ultra Mag',              conv:'18422',ca:mk('Black Tall Mag','14394'),ab:SN,bb:SN,          s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('30 TM','15013'),      bt:mk('6','15755'),notes:[1,3,4,6]},
+ {id:72,type:'Rifle', name:'303 British',                    conv:'21106',ca:mk('Black Std','13541'),   ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('4','13340'),   sp:mk('N','10296'),   pf:mk('B','13587'),          bt:mk('4','14047'),notes:[]},
+ {id:73,type:'Rifle', name:'8x57mm Mauser',                  conv:'20071',ca:mk('Black Std','13541'),   ab:mk('White','13661'), bb:mk('Medium','13604'),s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('M','12963'),          bt:mk('1','13930'),notes:[]},
+ {id:74,type:'Rifle', name:'32-20 Winchester',               conv:'21620',ca:mk('Blue','13075'),        ab:mk('Green','13412'), bb:mk('Small','13513'), s1:mk('W','13267'),   sp:mk('O','10294'),   pf:mk('S','12845'),          bt:mk('3','14060'),notes:[7]},
+ {id:75,type:'Rifle', name:'325 WSM',                        conv:'20892',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,         s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('325 SM','18948'),     bt:mk('6','15755'),notes:[1,3,4]},
+ {id:76,type:'Rifle', name:'33 Nosler',                      conv:'62296',ca:mk('Black Tall Mag','14394'),ab:SN,bb:SN,          s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('338 TM','15012'),     bt:mk('6','15755'),notes:[1,3,4]},
+ {id:77,type:'Rifle', name:'338 Win Mag / 340 Weatherby',    conv:'21441',ca:mk('Black Short Mag','14395'),ab:mk('Yellow','13619'),bb:mk('Large','13639'),s1:mk('B','13156'),sp:mk('B','12903'),   pf:mk('Q','13406'),          bt:mk('4','14047'),notes:[1,6]},
+ {id:78,type:'Rifle', name:'338 Rem Ultra Mag',              conv:'18423',ca:mk('Black Tall Mag','14394'),ab:SN,bb:SN,          s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('338 TM','15012'),     bt:mk('6','15755'),notes:[1,3,4,6]},
+ {id:79,type:'Rifle', name:'38-40 Winchester',               conv:'21492',ca:mk('Yellow','13442'),      ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('N','14237'),   sp:mk('N','10296'),   pf:mk('W','13600'),          bt:mk('4','14047'),notes:[]},
+ {id:80,type:'Rifle', name:'350 Remington Magnum',           conv:'21442',ca:mk('Black Short Mag','14395'),ab:mk('White','13661'),bb:mk('Large','13639'),s1:mk('B','13156'), sp:mk('B','12903'),   pf:mk('P','13187'),          bt:mk('4','14047'),notes:[]},
+ {id:81,type:'Rifle', name:'375 H&H Mag',                    conv:'21443',ca:mk('Black Tall Mag','14394'),ab:mk('Yellow','13619'),bb:mk('Large','13639'),s1:mk('B','13156'),sp:mk('B','12903'),   pf:mk('R','13531'),          bt:mk('4','14047'),notes:[1]},
+ {id:82,type:'Rifle', name:'375 Rem Ultra Mag',              conv:'18424',ca:mk('Black Tall Mag','14394'),ab:SN,bb:SN,          s1:mk('B','13156'),   sp:mk('B','12903'),   pf:mk('378 TM','15010'),     bt:mk('4','14047'),notes:[1,3,4,6]},
+ {id:83,type:'Rifle', name:'44-40 Winchester',               conv:'21493',ca:mk('Yellow','13442'),      ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('N','14237'),   sp:mk('N','10296'),   pf:mk('4','13474'),          bt:mk('4','14047'),notes:[]},
+ {id:84,type:'Rifle', name:'444 Marlin',                     conv:'21491',ca:mk('Black Std','13541'),   ab:mk('Yellow','13619'),bb:mk('Large','13639'), s1:mk('N','14237'),   sp:mk('N','10296'),   pf:mk('X','12920'),          bt:mk('4','14047'),notes:[]},
+ {id:85,type:'Rifle', name:'450 Bushmaster',                 conv:'62247',ca:mk('Orange 22-250','14313'),ab:mk('Yellow','13619'),bb:mk('Large','13639'),s1:mk('1','13595'),  sp:mk('1','13204'),   pf:mk('460 S&W','18949'),    bt:mk('1','13930'),notes:[]},
+ {id:86,type:'Rifle', name:'458 SOCOM',                      conv:'21119',ca:mk('Yellow 475/480','18494'),ab:SN,bb:SN,          s1:mk('1','13595'),   sp:mk('1','13204'),   pf:mk('458 SCM','21440'),    bt:mk('1','13930'),notes:[3,4]},
+ {id:87,type:'Rifle', name:'458 Win Mag',                    conv:'21444',ca:mk('Black Short Mag','14395'),ab:mk('Yellow','13619'),bb:mk('Large','13639'),s1:mk('B','13156'),sp:mk('B','12903'),   pf:mk('T','13407'),          bt:mk('4','14047'),notes:[1]},
+ {id:88,type:'Rifle', name:'45-70 Government',               conv:'21422',ca:mk('Black Short Mag','14395'),ab:SN,bb:SN,          s1:mk('G','14331'),   sp:mk('G','10298'),   pf:mk('T','13407'),          bt:mk('7','13436'),notes:[3]}
+];
+// ── STATE ────────────────────────────────────────────────────────────────────
+var SEL=null,TF='All',WL=[],OER=null;
+function byId(id){for(var i=0;i<CAL.length;i++){if(CAL[i].id===id)return CAL[i];}return null;}
+function score(a,b){var s=0;for(var i=0;i<CK.length;i++){var pa=gc(a,CK[i]).partNo,pb=gc(b,CK[i]).partNo;if(pa&&pb&&pa===pb)s++;}return s;}
+// ── LEFT PANEL ───────────────────────────────────────────────────────────────
+function setFilter(t){TF=t;['All','Pistol','Rifle'].forEach(function(x){document.getElementById('btn-'+x).className='type-btn'+(x===t?' active':'');});renderList();}
+function renderList(){
+  var q=document.getElementById('srch').value.toLowerCase(),el=document.getElementById('cal-list'),h='';
+  var f=CAL.filter(function(c){return(TF==='All'||c.type===TF)&&(!q||c.name.toLowerCase().indexOf(q)!==-1||c.conv.indexOf(q)!==-1);});
+  if(!f.length){el.innerHTML='<div class="no-results">No calibers match</div>';return;}
+  var g={Pistol:[],Rifle:[]};
+  f.forEach(function(c){g[c.type].push(c);});
+  ['Pistol','Rifle'].forEach(function(t){
+    if(!g[t].length)return;
+    if(TF==='All')h+='<div class="group-label">'+t+'</div>';
+    g[t].forEach(function(c){
+      var cls='cal-item'+(c.id===SEL?' selected':'')+(WL.indexOf(c.id)!==-1?' in-wl':'');
+      h+='<div class="'+cls+'" onclick="sel('+c.id+')">';
+      h+='<div class="wl-dot"></div><span class="cal-name">'+c.name+'</span><span class="cal-conv">'+c.conv+'</span></div>';
+    });
+  });
+  el.innerHTML=h;
+}
+// ── HTML BUILDERS — string concat only, zero nested template literals ────────
+function bGrid(cal){
+  var h='';
+  for(var i=0;i<CK.length;i++){
+    var k=CK[i],comp=gc(cal,k),isN=!comp.partNo,sh=[];
+    if(!isN){for(var j=0;j<CAL.length;j++){if(CAL[j].id!==cal.id){var oc=gc(CAL[j],k);if(oc.partNo&&oc.partNo===comp.partNo)sh.push(CAL[j]);}}}
+    h+='<div class="comp-cell'+(sh.length?' shared':'')+'"><div class="comp-type">'+CN[k]+'</div>';
+    h+='<div class="comp-label'+(isN?' see-notes':'')+'">'+comp.label+'</div>';
+    if(comp.partNo)h+='<div class="comp-part">#'+comp.partNo+'</div>';
+    if(sh.length)h+='<div class="comp-shared">Shared by '+sh.length+' other cal'+(sh.length>1?'s':'')+'</div>';
+    else if(!isN)h+='<div class="comp-unique">Unique to this caliber</div>';
+    else h+='<div class="comp-unique">Refer to manual</div>';
+    h+='</div>';
+  }
+  return h;
+}
+function bNotes(cal){
+  if(!cal.notes.length)return'';
+  var r='';
+  for(var i=0;i<cal.notes.length;i++){var n=cal.notes[i];r+='<div class="note-item"><strong>Note '+n+':</strong> '+NT[n]+'</div>';}
+  return'<div class="card"><div class="card-header"><h2>Required accessories</h2><span class="sub">'+cal.notes.length+' item'+(cal.notes.length>1?'s':'')+'</span></div><div class="card-body">'+r+'</div></div>';
+}
+function bShare(cal){
+  var r='';
+  for(var i=0;i<CK.length;i++){
+    var k=CK[i],comp=gc(cal,k);
+    if(!comp.partNo){r+='<tr><td style="color:var(--text3)">'+CN[k]+'</td><td><span class="part-tag">See Notes</span></td><td style="color:var(--text3)">&#8212;</td></tr>';continue;}
+    var sh=[];
+    for(var j=0;j<CAL.length;j++){if(CAL[j].id!==cal.id&&gc(CAL[j],k).partNo===comp.partNo)sh.push(CAL[j]);}
+    var chips='';
+    for(var m=0;m<Math.min(sh.length,8);m++)chips+='<span class="cal-chip">'+sh[m].name+'</span>';
+    if(sh.length>8)chips+='<span class="cal-chip">+'+(sh.length-8)+' more</span>';
+    r+='<tr><td>'+CN[k]+'</td><td><span class="part-tag">#'+comp.partNo+'</span></td><td>'+(sh.length?chips:'<span style="color:var(--text3)">Unique component</span>')+'</td></tr>';
+  }
+  return r;
+}
+function bDelta(a,b){
+  var h='';
+  for(var i=0;i<CK.length;i++){
+    var k=CK[i],ca=gc(a,k),cb=gc(b,k),match=ca.partNo&&cb.partNo&&ca.partNo===cb.partNo;
+    h+='<div class="delta-row">';
+    if(match){h+='<span class="delta-match">&#10003;</span><span class="delta-label">'+CN[k]+':</span><span style="color:var(--text2)">Share #'+cb.partNo+' ('+cb.label+')</span>';}
+    else{h+='<span class="delta-diff">&#10007;</span><span class="delta-label">'+CN[k]+':</span>Have '+(ca.partNo?'#'+ca.partNo:'See Notes')+', need <span class="part-tag">'+(cb.partNo?'#'+cb.partNo:'See Notes')+'</span> ('+cb.label+')';}
+    h+='</div>';
+  }
+  return h;
+}
+function bExp(cal){
+  var scored=[];
+  for(var i=0;i<CAL.length;i++){if(CAL[i].id!==cal.id)scored.push({c:CAL[i],s:score(cal,CAL[i])});}
+  scored.sort(function(a,b){return b.s-a.s;});
+  var h='';
+  for(var i=0;i<Math.min(scored.length,25);i++){
+    var o=scored[i].c,sc=scored[i].s,add=7-sc+1,cls=sc>=5?'excellent':sc>=3?'good':'fair',pl=add>1?'s':'';
+    h+='<div class="exp-row" onclick="togExp('+o.id+')">';
+    h+='<div><div class="exp-cal">'+o.name+'</div><div class="exp-type"><span class="type-chip '+o.type.toLowerCase()+'">'+o.type+'</span>&nbsp;&middot; Conv Kit #'+o.conv+'</div></div>';
+    h+='<div class="exp-delta"><span class="exp-score '+cls+'">'+sc+'/7 shared</span><span class="exp-needs">+'+add+' item'+pl+' to purchase</span></div>';
+    h+='</div>';
+    h+='<div class="exp-detail" id="ed-'+o.id+'">';
+    h+='<div style="margin-bottom:8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)">Component Delta</div>';
+    h+='<div style="margin-bottom:10px;padding:8px 12px;background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--r);font-size:12px;color:var(--text2)">Always required: <span class="part-tag">#'+o.conv+'</span> Conversion Kit</div>';
+    h+=bDelta(cal,o);
+    h+='<button class="btn" style="margin-top:10px;font-size:11px;" onclick="event.stopPropagation();addWL('+o.id+')">+ Add to build list</button>';
+    h+='</div>';
+  }
+  return h;
+}
+// ── RIGHT PANEL ───────────────────────────────────────────────────────────────
+function sel(id){SEL=id;OER=null;renderList();renderRight();}
+function renderRight(){
+  var panel=document.getElementById('right-panel'),cal=byId(SEL);
+  if(!cal)return;
+  var cg=bGrid(cal),ns=bNotes(cal),sr=bShare(cal),er=bExp(cal);
+  var inWL=WL.indexOf(cal.id)!==-1;
+  var wlc=inWL?'btn danger':'btn primary',wll=inWL?'&#8722; Remove from build list':'+ Add to build list';
+  var tc='<span class="type-chip '+cal.type.toLowerCase()+'">'+cal.type+'</span>';
+  var h='';
+  h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">';
+  h+='<div><h2 style="font-size:18px;font-weight:600;color:var(--amber2);margin-bottom:2px;">'+cal.name+'</h2>';
+  h+='<div style="font-size:12px;color:var(--text3);">'+tc+'&nbsp;Conversion Kit #'+cal.conv+'</div></div>';
+  h+='<button class="'+wlc+'" onclick="togWL('+cal.id+')">'+wll+'</button></div>';
+  h+='<div class="card"><div class="card-header"><h2>Conversion components</h2><span class="sub">7 components</span></div>';
+  h+='<div class="card-body"><div class="comp-grid">'+cg+'</div></div>';
+  h+='<div class="disclaimer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+  h+='Pricing not in source document. Verify part numbers and pricing at <a href="https://www.dillonprecision.com" target="_blank">dillonprecision.com</a>.</div></div>';
+  h+=ns;
+  h+='<div class="card"><div class="card-header"><h2>Component sharing analysis</h2><span class="sub">Which other calibers use the same parts?</span></div>';
+  h+='<div class="card-body" style="padding:0;"><table class="sharing-table"><thead><tr><th>Component</th><th>Part #</th><th>Also used by</th></tr></thead><tbody>'+sr+'</tbody></table></div></div>';
+  h+='<div class="card"><div class="card-header"><h2>Expansion efficiency</h2><span class="sub">Best calibers to add next &#8212; fewest additional purchases</span></div>';
+  h+='<div style="border-top:1px solid var(--border);">'+er+'</div></div>';
+  h+='<div class="card" style="background:var(--amber-bg);border-color:var(--amber-border);">';
+  h+='<div class="card-body" style="font-size:13px;color:var(--text2);padding:14px 16px;">Use the <strong style="color:var(--amber);">Build List</strong> button (bottom-right) for multiple calibers. ';
+  h+='Use <strong style="color:var(--amber);">Copy Share Link</strong> in the Build List view to share your configuration.</div></div>';
+  panel.innerHTML=h;
+}
+function togExp(id){
+  var prev=document.getElementById('ed-'+OER);
+  if(prev)prev.className='exp-detail';
+  OER=(OER===id)?null:id;
+  var next=document.getElementById('ed-'+OER);
+  if(next)next.className='exp-detail open';
+}
+// ── WISHLIST ──────────────────────────────────────────────────────────────────
+function togWL(id){var i=WL.indexOf(id);if(i!==-1)WL.splice(i,1);else WL.push(id);renderList();updateFloat();if(SEL)renderRight();}
+function addWL(id){if(WL.indexOf(id)===-1){WL.push(id);renderList();updateFloat();}}
+function updateFloat(){
+  var el=document.getElementById('build-float');
+  el.innerHTML=WL.length?'<button class="btn primary" onclick="showBL()" style="padding:10px 20px;font-size:13px;">&#128203; Build List ('+WL.length+')</button>':'';
+}
+// ── BUILD LIST ────────────────────────────────────────────────────────────────
+function showBL(){
+  var panel=document.getElementById('right-panel'),wc=WL.map(byId);
+  var cv='',cm={};
+  for(var i=0;i<wc.length;i++)cv+='<div class="conv-row"><span style="color:var(--text)">'+wc[i].name+' &#8212; Conversion Kit</span><span class="part-tag">#'+wc[i].conv+'</span></div>';
+  for(var i=0;i<CK.length;i++){var k=CK[i];for(var j=0;j<wc.length;j++){var cp=gc(wc[j],k);if(!cp.partNo)continue;if(!cm[cp.partNo])cm[cp.partNo]={label:cp.label,type:CN[k],n:0};cm[cp.partNo].n++;}}
+  var ce=Object.keys(cm).map(function(p){return[p,cm[p]];}).sort(function(a,b){return b[1].n-a[1].n;});
+  var ph='';for(var i=0;i<ce.length;i++){var p=ce[i][0],info=ce[i][1];ph+='<div class="uniq-part"><span class="uniq-pname"><strong>'+info.type+'</strong> &mdash; '+info.label+'</span><span class="uniq-count">&times;'+info.n+'</span><span class="uniq-pno">#'+p+'</span></div>';}
+  var ns={};for(var i=0;i<wc.length;i++)for(var j=0;j<wc[i].notes.length;j++)ns[wc[i].notes[j]]=1;
+  var nk=Object.keys(ns).sort(),nh='';for(var i=0;i<nk.length;i++)nh+='<div class="note-item"><strong>Note '+nk[i]+':</strong> '+NT[nk[i]]+'</div>';
+  var chips='';for(var i=0;i<wc.length;i++)chips+='<div class="wl-chip">'+wc[i].name+' <span class="rm" onclick="togWL('+wc[i].id+')">&times;</span></div>';
+  var sUrl=window.location.href.split('#')[0]+'#wl='+WL.join(',');
+  var h='';
+  h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">';
+  h+='<div><h2 style="font-size:18px;font-weight:600;color:var(--amber2);margin-bottom:2px;">Build List</h2>';
+  h+='<div style="font-size:12px;color:var(--text3);">'+wc.length+' caliber'+(wc.length>1?'s':'')+' selected</div></div>';
+  h+='<div style="display:flex;gap:8px;"><button class="btn primary" onclick="cpLink(\''+sUrl+'\')">&#128279; Copy share link</button>';
+  h+='<button class="btn" onclick="renderRight()">&#8592; Back</button></div></div>';
+  h+='<div class="card" style="background:var(--green-bg);border-color:var(--green-border);">';
+  h+='<div class="card-body" style="padding:12px 16px;font-size:12px;color:var(--text2);">';
+  h+='<strong style="color:var(--green);">Sharing:</strong> This file is fully self-contained &#8212; no internet required. ';
+  h+='Email as an attachment or share via any file service. Use <strong>Copy share link</strong> to encode your build list in the URL (recipient needs this same file).</div></div>';
+  h+='<div class="card"><div class="card-header"><h2>Selected calibers</h2></div><div class="card-body">'+chips+'</div></div>';
+  h+='<div class="summary-grid">';
+  h+='<div class="stat-card"><div class="stat-val">'+wc.length+'</div><div class="stat-label">Calibers</div></div>';
+  h+='<div class="stat-card"><div class="stat-val">'+wc.length+'</div><div class="stat-label">Conversion Kits</div></div>';
+  h+='<div class="stat-card"><div class="stat-val">'+ce.length+'</div><div class="stat-label">Unique Components</div></div></div>';
+  h+='<div class="card"><div class="card-header"><h2>Conversion kits needed</h2><span class="sub">One per caliber &#8212; always unique</span></div><div style="padding:14px;">'+cv+'</div></div>';
+  h+='<div class="card"><div class="card-header"><h2>All components needed</h2><span class="sub">&times;N = shared by N calibers &#8212; buy only once</span></div><div>'+ph+'</div>';
+  h+='<div class="disclaimer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+  h+='Verify part numbers and pricing at <a href="https://www.dillonprecision.com" target="_blank">dillonprecision.com</a>.</div></div>';
+  if(nk.length)h+='<div class="card"><div class="card-header"><h2>Required accessories</h2></div><div class="card-body">'+nh+'</div></div>';
+  panel.innerHTML=h;
+}
+function cpLink(url){
+  var done=function(){var t=document.createElement('div');t.textContent='Share link copied!';t.style.cssText='position:fixed;bottom:70px;right:20px;background:var(--green);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:200;';document.body.appendChild(t);setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},2400);};
+  if(navigator.clipboard)navigator.clipboard.writeText(url).then(done);
+  else{var ta=document.createElement('textarea');ta.value=url;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);done();}
+}
+// ── INIT ──────────────────────────────────────────────────────────────────────
+(function(){
+  var h=window.location.hash;
+  if(h&&h.indexOf('wl=')!==-1){var part=(h.split('wl=')[1]||'').split(',');part.forEach(function(s){var n=parseInt(s,10);if(!isNaN(n)&&byId(n)&&WL.indexOf(n)===-1)WL.push(n);});}
+  renderList();updateFloat();
+  if(WL.length)showBL();
+}());
+</script>
+</body>
+</html>
